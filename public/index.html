@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PDF Report Generator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #0f766e;
+      --accent-hover: #0d9488;
+      --accent-soft: #f0fdfa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    label.inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 14px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .status.ok { color: var(--accent); }
+    .status.err { color: #b91c1c; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    a.link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      margin-right: 10px;
+    }
+
+    a.link:hover { text-decoration: underline; }
+
+    .empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>PDF Report Generator</h1>
+        <p class="subtitle">SQLite aggregation, HTML-to-PDF rendering, and idempotent report downloads.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <label class="inline" for="daysSelect">
+        Trend window
+        <select id="daysSelect">
+          <option value="7" selected>Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+
+      <label class="inline" for="forceCheck">
+        <input type="checkbox" id="forceCheck" />
+        Force new report
+      </label>
+
+      <button id="generateBtn" type="button">Generate PDF Report</button>
+      <span id="statusText" class="status">Ready</span>
+    </div>
+
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-value" id="totalOrders">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value" id="totalRevenue">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Average Order</div>
+        <div class="kpi-value" id="avgOrder">-</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Top 5 Products by Revenue</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th class="num">Orders</th>
+              <th class="num">Revenue</th>
+            </tr>
+          </thead>
+          <tbody id="topProductsBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2 id="dailyHeading">Orders per Day (Last 7 Days)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="num">Orders</th>
+              <th class="num">Revenue</th>
+            </tr>
+          </thead>
+          <tbody id="dailyBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Generated Reports</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Filename</th>
+            <th>Date</th>
+            <th class="num">Window</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="reportsBody"></tbody>
+      </table>
+      <div id="reportsEmpty" class="empty" hidden>No reports generated yet. Click "Generate PDF Report" above.</div>
+    </section>
+  </div>
+
+  <script>
+    const money = (value) => '$' + Number(value).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+    const daysSelect = document.getElementById('daysSelect');
+    const forceCheck = document.getElementById('forceCheck');
+    const generateBtn = document.getElementById('generateBtn');
+    const statusText = document.getElementById('statusText');
+
+    function setStatus(message, kind = '') {
+      statusText.textContent = message;
+      statusText.className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    async function loadStats() {
+      const days = Number(daysSelect.value);
+      const res = await fetch('/api/stats?days=' + encodeURIComponent(days));
+      if (!res.ok) throw new Error('Failed to load stats');
+      const data = await res.json();
+
+      document.getElementById('totalOrders').textContent = String(data.totalOrders);
+      document.getElementById('totalRevenue').textContent = money(data.totalRevenue);
+      const avg = data.totalOrders > 0 ? data.totalRevenue / data.totalOrders : 0;
+      document.getElementById('avgOrder').textContent = money(avg);
+      document.getElementById('dailyHeading').textContent = 'Orders per Day (Last ' + data.days + ' Days)';
+
+      const topBody = document.getElementById('topProductsBody');
+      topBody.innerHTML = '';
+      for (const item of data.topProducts) {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = item.product;
+        const tdCount = document.createElement('td');
+        tdCount.className = 'num';
+        tdCount.textContent = String(item.orderCount);
+        const tdRev = document.createElement('td');
+        tdRev.className = 'num';
+        tdRev.textContent = money(item.revenue);
+        tr.append(tdName, tdCount, tdRev);
+        topBody.appendChild(tr);
+      }
+
+      const dailyBody = document.getElementById('dailyBody');
+      dailyBody.innerHTML = '';
+      for (const item of data.ordersPerDay) {
+        const tr = document.createElement('tr');
+        const tdDay = document.createElement('td');
+        tdDay.textContent = item.day;
+        const tdCount = document.createElement('td');
+        tdCount.className = 'num';
+        tdCount.textContent = String(item.orderCount);
+        const tdRev = document.createElement('td');
+        tdRev.className = 'num';
+        tdRev.textContent = money(item.revenue);
+        tr.append(tdDay, tdCount, tdRev);
+        dailyBody.appendChild(tr);
+      }
+    }
+
+    async function loadReports() {
+      const res = await fetch('/reports');
+      if (!res.ok) throw new Error('Failed to load reports');
+      const reports = await res.json();
+
+      const body = document.getElementById('reportsBody');
+      const empty = document.getElementById('reportsEmpty');
+      body.innerHTML = '';
+      empty.hidden = reports.length > 0;
+
+      for (const report of reports) {
+        const tr = document.createElement('tr');
+
+        const tdId = document.createElement('td');
+        tdId.textContent = '#' + report.id;
+
+        const tdFile = document.createElement('td');
+        tdFile.textContent = report.filename;
+
+        const tdDate = document.createElement('td');
+        tdDate.textContent = report.report_date;
+
+        const tdDays = document.createElement('td');
+        tdDays.className = 'num';
+        tdDays.textContent = report.days + 'd';
+
+        const tdActions = document.createElement('td');
+        const preview = document.createElement('a');
+        preview.className = 'link';
+        preview.href = report.file + '?preview=1';
+        preview.target = '_blank';
+        preview.rel = 'noopener';
+        preview.textContent = 'Preview';
+
+        const download = document.createElement('a');
+        download.className = 'link';
+        download.href = report.file;
+        download.textContent = 'Download';
+
+        tdActions.append(preview, download);
+        tr.append(tdId, tdFile, tdDate, tdDays, tdActions);
+        body.appendChild(tr);
+      }
+    }
+
+    async function generateReport() {
+      generateBtn.disabled = true;
+      setStatus('Generating PDF...');
+      try {
+        const res = await fetch('/reports', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            days: Number(daysSelect.value),
+            force: forceCheck.checked,
+          }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload.error || 'Report generation failed');
+        }
+        const label = payload.reused
+          ? 'Reused existing report #' + payload.id + ' (already generated today).'
+          : 'Created report #' + payload.id + '.';
+        setStatus(label, 'ok');
+        await loadReports();
+      } catch (error) {
+        setStatus(error.message || 'Error generating report', 'err');
+      } finally {
+        generateBtn.disabled = false;
+      }
+    }
+
+    daysSelect.addEventListener('change', () => {
+      loadStats().catch((err) => setStatus(err.message, 'err'));
+    });
+
+    generateBtn.addEventListener('click', generateReport);
+
+    Promise.all([loadStats(), loadReports()]).catch((err) => {
+      setStatus(err.message, 'err');
+    });
+  </script>
+</body>
+</html>
