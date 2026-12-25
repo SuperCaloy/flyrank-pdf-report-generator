@@ -1,0 +1,21 @@
+{
+  "name": "pdf-report-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SQLite aggregation, HTML-to-PDF rendering with Playwright, idempotent report API, and simple web UI.",
+  "type": "module",
+  "scripts": {
+    "seed": "node scripts/seed.js",
+    "render:sample": "node scripts/render-sample.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "playwright": "^1.56.1"
+  }
+}

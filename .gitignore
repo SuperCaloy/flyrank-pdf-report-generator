@@ -1,0 +1,8 @@
+node_modules/
+reports/
+report.db
+report.db-*
+.env
+.env.*
+!.env.example
+*.log
